@@ -41,6 +41,8 @@ The planned rules for curation, search, enquiries, currency and category URLs ar
 
 ## Assumptions (agent)
 
+- Both enquiry name fields are required and each uses the existing 100-character limit. The sales email and thank-you message join the two names with a space. The PoC web and API deploy together with the strict `firstName` and `lastName` request fields.
+
 - Compose keeps the API listener on port 3000 for nginx and the health probe. Use `API_PORT` to change its loopback host mapping.
 - Developer mode adds a Compose overlay that publishes SMTP on loopback for the host-based API. The reviewer stack keeps SMTP on the internal Compose network.
 

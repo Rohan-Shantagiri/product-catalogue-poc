@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { productIdSchema } from "./product.js";
 
+const customerNameSchema = z.string().trim().min(1).max(100);
+
 const enquiryFields = z.strictObject({
   productId: productIdSchema,
-  name: z.string().trim().min(1).max(100),
+  firstName: customerNameSchema,
+  lastName: customerNameSchema,
   email: z.string().trim().max(254).pipe(z.email()),
   phone: z
     .string()

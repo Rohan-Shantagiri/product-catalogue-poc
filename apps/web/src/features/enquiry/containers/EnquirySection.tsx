@@ -6,7 +6,13 @@ import { EnquiryThankYou } from "../components/EnquiryThankYou";
 import styles from "../components/Enquiry.module.css";
 import { useEnquiryMutation } from "../mutations";
 
-const customerFields = ["name", "email", "phone", "message"] as const;
+const customerFields = [
+  "firstName",
+  "lastName",
+  "email",
+  "phone",
+  "message",
+] as const;
 
 function getFeedback(error: unknown): EnquiryFeedback {
   const fallback = {
@@ -48,8 +54,7 @@ export function EnquirySection({
 }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
-  const [customer, setCustomer] =
-    useState<Pick<EnquiryFormValues, "name" | "email">>();
+  const [customer, setCustomer] = useState<{ name: string; email: string }>();
   const submitting = useRef(false);
   const mutation = useEnquiryMutation();
 
@@ -58,7 +63,10 @@ export function EnquirySection({
     submitting.current = true;
     try {
       await mutation.mutateAsync({ productId, ...values });
-      setCustomer({ name: values.name, email: values.email });
+      setCustomer({
+        name: `${values.firstName} ${values.lastName}`,
+        email: values.email,
+      });
     } catch (error) {
       return getFeedback(error);
     } finally {

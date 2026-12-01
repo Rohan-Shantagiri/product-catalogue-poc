@@ -4,7 +4,7 @@
 
 The PoC applies boundary validation, same-origin access, and secret handling to the catalogue and enquiry flows. Products, categories, and images are public. Curated IDs live in versioned configuration. Product data and rate-limit counters are held in API memory.
 
-Name and email are required for an enquiry. Phone and message are optional. The API hands the enquiry to SMTP, and the message in the sales inbox is the record. The form explains why it collects the details. Use synthetic data with Mailpit, which is a local test inbox. Production requires limited access to the sales inbox and a retention policy for email and proxy logs. Proxy access logs can include client IP addresses.
+First name, last name and email are required for an enquiry. Phone and message are optional. The API hands the enquiry to SMTP, and the message in the sales inbox is the record. The form explains why it collects the details. Use synthetic data with Mailpit, which is a local test inbox. Production requires limited access to the sales inbox and a retention policy for email and proxy logs. Proxy access logs can include client IP addresses.
 
 ## Threats and checks
 

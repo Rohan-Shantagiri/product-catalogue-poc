@@ -12,7 +12,8 @@ import type { EmailMessage } from "../src/ports/email-sender.js";
 const path = "/api/v1/enquiries";
 const requestBody = {
   productId: "3",
-  name: "Example Customer",
+  firstName: "Example",
+  lastName: "Customer",
   email: "customer@example.com",
   message: "Is the jacket available?",
 };
@@ -55,14 +56,30 @@ describe("P3-04: POST /api/v1/enquiries sends only valid JSON", () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(first?.[0].subject).toContain(`[ref ${enquiryId.slice(0, 8)}]`);
     expect(first?.[0].text).toContain("(ID 3)");
+    expect(first?.[0].text).toContain("Name: Example Customer");
+    expect(first?.[0].replyTo).toBe(
+      '"Example Customer" <customer@example.com>',
+    );
     expect(first?.[0].to).toBe("sales@example.com");
     expect(first?.[0].from).toBe("enquiries@example.com");
     const log = lines.join("");
     expect(log).toContain('"event":"enquiry.accepted"');
     expect(log).toContain(`"enquiryId":"${enquiryId}"`);
     expect(log).not.toMatch(
-      /Example Customer|customer@example.com|Is the jacket available/,
+      /"Example"|"Customer"|Example Customer|customer@example.com|Is the jacket available/,
     );
+  });
+
+  it("rejects a legacy name-only submission without sending mail", async () => {
+    const { api, send } = start();
+    const { productId, email } = requestBody;
+    const result = await api
+      .post(path)
+      .send({ productId, email, name: "Example Customer" })
+      .expect(400);
+
+    problem(result, "VALIDATION_FAILED");
+    expect(send).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -110,11 +127,11 @@ describe("P3-04: POST /api/v1/enquiries sends only valid JSON", () => {
     const { api, send } = start();
     const invalid = await api
       .post(path)
-      .send({ ...requestBody, name: "", email: "invalid" })
+      .send({ ...requestBody, firstName: "", lastName: " ", email: "invalid" })
       .expect(400);
     expect(
       problem(invalid, "VALIDATION_FAILED").errors?.map(({ path }) => path),
-    ).toEqual(["name", "email"]);
+    ).toEqual(["firstName", "lastName", "email"]);
     const forged = await api
       .post(path)
       .send({ ...requestBody, title: "Client title", price: 1 })

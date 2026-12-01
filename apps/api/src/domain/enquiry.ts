@@ -5,7 +5,8 @@ export type Enquiry = {
   receivedAt: Date;
   product: Product;
   customer: {
-    name: string;
+    firstName: string;
+    lastName: string;
     email: string;
     phone?: string;
     message?: string;

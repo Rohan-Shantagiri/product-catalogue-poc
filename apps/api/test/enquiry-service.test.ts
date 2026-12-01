@@ -16,7 +16,8 @@ const emailConfig = {
   webBaseUrl: "https://catalogue.example.com/shop/",
 };
 const customer = {
-  name: 'Example "Customer"',
+  firstName: "Example",
+  lastName: '"Customer"',
   email: "customer@example.com",
   phone: "+61 1234-5678",
   message: "Hello <b>sales</b>!",
@@ -57,7 +58,8 @@ describe("P3-03: compose the plain-text sales enquiry", () => {
         product: { ...product, title: "Long title\r\n" + "🧥".repeat(100) },
         customer: {
           email: customer.email,
-          name: "Example\r\nCustomer",
+          firstName: "Example\r\nGiven",
+          lastName: "Customer\r\nFamily",
           message: "",
         },
       },
@@ -68,7 +70,9 @@ describe("P3-03: compose the plain-text sales enquiry", () => {
     expect(email.subject.length).toBeLessThanOrEqual(150);
     expect(email.subject).toMatch(/\[ref 56aa30c8\]$/);
     expect(email.subject).not.toMatch(/[\uD800-\uDBFF](?= )/u);
-    expect(email.replyTo).toBe('"Example Customer" <customer@example.com>');
+    expect(email.replyTo).toBe(
+      '"Example Given Customer Family" <customer@example.com>',
+    );
     expect(email.text).toContain("Phone: not provided");
     expect(email.text).toContain("Message:\nnot provided");
   });
