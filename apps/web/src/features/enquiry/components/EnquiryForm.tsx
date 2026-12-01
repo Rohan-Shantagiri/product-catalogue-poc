@@ -28,10 +28,16 @@ export function EnquiryForm({
     formState: { errors, isSubmitting },
   } = useForm<EnquiryFormValues>({
     resolver: zodResolver(enquiryFormSchema),
-    defaultValues: { name: "", email: "", phone: "", message: "" },
+    defaultValues: {
+      firstName: "",
+      lastName: "",
+      email: "",
+      phone: "",
+      message: "",
+    },
   });
 
-  useEffect(() => setFocus("name"), [setFocus]);
+  useEffect(() => setFocus("firstName"), [setFocus]);
 
   const submit = handleSubmit(async (values) => {
     const feedback = await onSend(values);
@@ -39,7 +45,13 @@ export function EnquiryForm({
 
     const fields = feedback.fields;
     if (fields) {
-      const names = ["name", "email", "phone", "message"] as const;
+      const names = [
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "message",
+      ] as const;
       const first = names.find((name) => fields[name]);
       for (const name of names) {
         const message = fields[name];
@@ -81,15 +93,25 @@ export function EnquiryForm({
       onSubmit={(event) => void submit(event)}
     >
       <label>
-        Full name
+        First name
         <input
-          autoComplete="name"
+          autoComplete="given-name"
           required
           maxLength={100}
-          {...fieldAttributes("name")}
+          {...fieldAttributes("firstName")}
         />
       </label>
-      {fieldError("name")}
+      {fieldError("firstName")}
+      <label>
+        Last name
+        <input
+          autoComplete="family-name"
+          required
+          maxLength={100}
+          {...fieldAttributes("lastName")}
+        />
+      </label>
+      {fieldError("lastName")}
       <label>
         Email
         <input

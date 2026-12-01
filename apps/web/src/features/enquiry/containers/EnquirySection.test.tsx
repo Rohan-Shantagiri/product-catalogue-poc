@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { enquiryRequestSchema } from "@catalogue/contracts";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -24,14 +23,17 @@ async function openForm() {
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      screen.getByRole("textbox", { name: "Full name" }),
+      screen.getByRole("textbox", { name: "First name" }),
     ),
   );
 }
 
 function fillForm() {
-  fireEvent.change(screen.getByRole("textbox", { name: "Full name" }), {
-    target: { value: "Example Customer" },
+  fireEvent.change(screen.getByRole("textbox", { name: "First name" }), {
+    target: { value: "  Example  " },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Last name" }), {
+    target: { value: "  Customer  " },
   });
   fireEvent.change(screen.getByRole("textbox", { name: "Email" }), {
     target: { value: "customer@example.com" },
@@ -73,7 +75,7 @@ describe("AC Enquiry: inline form and delivery feedback", () => {
     const send = vi.fn();
     server.use(
       http.post(endpoint("/enquiries"), async ({ request }) => {
-        send(enquiryRequestSchema.parse(await request.json()));
+        send(await request.json());
         await gateway;
         return HttpResponse.json(accepted, { status: 202 });
       }),
@@ -89,7 +91,8 @@ describe("AC Enquiry: inline form and delivery feedback", () => {
     await waitFor(() =>
       expect(send).toHaveBeenCalledExactlyOnceWith({
         productId: "3",
-        name: "Example Customer",
+        firstName: "Example",
+        lastName: "Customer",
         email: "customer@example.com",
         message: "",
       }),
@@ -105,17 +108,34 @@ describe("AC Enquiry: inline form and delivery feedback", () => {
   it("marks invalid fields and focuses the first one", async () => {
     await openForm();
     fireEvent.click(screen.getByRole("button", { name: "Send enquiry" }));
-    const name = screen.getByRole("textbox", { name: "Full name" });
-    await waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
-    expect(name.getAttribute("aria-describedby")).toBeTruthy();
-    expect(document.activeElement).toBe(name);
+    const firstName = screen.getByRole("textbox", { name: "First name" });
+    const lastName = screen.getByRole("textbox", { name: "Last name" });
+    expect(firstName.getAttribute("autocomplete")).toBe("given-name");
+    expect(lastName.getAttribute("autocomplete")).toBe("family-name");
+    expect(
+      firstName.compareDocumentPosition(lastName) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(firstName.getAttribute("aria-invalid")).toBe("true"),
+    );
+    expect(lastName.getAttribute("aria-invalid")).toBe("true");
+    expect(firstName.getAttribute("aria-describedby")).toBeTruthy();
+    expect(lastName.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.activeElement).toBe(firstName);
   });
 
   it("maps server field errors and keeps the entered values", async () => {
     server.use(
       http.post(endpoint("/enquiries"), () =>
         problem(400, "VALIDATION_FAILED", {
-          errors: [{ path: "email", message: "Use a different address." }],
+          errors: [
+            { path: "email", message: "Use a different address." },
+            {
+              path: "lastName",
+              message: "Check the spelling of your last name.",
+            },
+          ],
         }),
       ),
     );
@@ -128,6 +148,15 @@ describe("AC Enquiry: inline form and delivery feedback", () => {
     });
     expect(email.value).toBe("customer@example.com");
     expect(email.getAttribute("aria-invalid")).toBe("true");
+    const lastName = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Last name",
+    });
+    expect(lastName.value).toBe("  Customer  ");
+    expect(lastName.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      screen.getByText("Check the spelling of your last name."),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(lastName);
   });
 
   it.each([
@@ -153,9 +182,9 @@ describe("AC Enquiry: inline form and delivery feedback", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send enquiry" }));
       expect((await screen.findByRole("alert")).textContent).toBe(message);
       expect(
-        screen.getByRole<HTMLInputElement>("textbox", { name: "Full name" })
+        screen.getByRole<HTMLInputElement>("textbox", { name: "First name" })
           .value,
-      ).toBe("Example Customer");
+      ).toBe("  Example  ");
     },
   );
 });

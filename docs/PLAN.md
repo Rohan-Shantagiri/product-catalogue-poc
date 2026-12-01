@@ -171,7 +171,7 @@ product-catalogue-poc/
 |---|---|---|---|
 | D1 | What does **"top rated"** mean? | **The owner's choice, everywhere.** `merchandising.json` holds an ordered list of product IDs (seeded with 5). **Home** shows all of them, in order. **Category page "Top rated"** shows the chosen products in that category, in configured order. **"More in {category}"** shows the rest of the category in source order, with no overlap. **Only fallback:** if a category has *no* chosen products, "Top rated" shows its top `categoryFallbackCount` (3) by customer rating (ties: rating count descending, then source order), logged at info. | The home AC defines the term: *"I have chosen 5 products to be 'top rated'"*. Using one meaning means a chosen product always appears as top rated in its own category, and the site never shows more top-rated products than the owner chose. The seed's 5 picks cover all 4 categories (electronics 2, other categories 1 each), so the fallback never fires with seed data; it exists so a new category never shows an empty section. Rejected: computing by rating everywhere (ignores "I have chosen"); filling every category up to 3 (inflates the owner's 5 picks to 12 "top rated" products). |
 | D2 | What counts as **"text matching"** in search? | Server-side, on title, description and category name. Normalise both sides: lowercase, NFKD with accents stripped, apostrophes removed. Split on `/[^\p{L}\p{N}]+/u`. A query word longer than 3 letters ending in a single `s` (not `ss`) drops the `s`. **Every query word must be a prefix of some word.** Title matches rank first, then the rest; each group keeps source order. A query with no searchable words returns `[]`. **Never build a `RegExp` from user input.** | ✅ Real data: plain substring search for "men" returns 13 products, **including all women's clothing**; word-prefix returns exactly the 4 men's products. Prefix-only search misses plurals: "jackets" finds 2 of 4 jackets and "rings" finds nothing. With the plural rule both are right, and "dress" is unaffected. Done on the server because Fake Store has no search endpoint; the port lets a real source search natively. |
-| D3 | Enquiry fields and outcome | Name and email required; phone and message optional; product referenced by ID. The schema is **strict**: unknown keys such as `title` or `price` are rejected, and product details always come from our repository. The API returns `202 Accepted` **only after the mail relay accepts the message**. Otherwise it returns 502 and the customer sees an error, not "Thank you". | "202" means accepted and handed to the relay, not "delivered to the inbox" (SMTP can't promise that). It also keeps the contract stable for a later queue or outbox. Not persisted in the PoC: the email is the record. |
+| D3 | Enquiry fields and outcome | First name, last name and email required; phone and message optional; product referenced by ID. The schema is **strict**: unknown keys such as `title` or `price` are rejected, and product details always come from our repository. The API returns `202 Accepted` **only after the mail relay accepts the message**. Otherwise it returns 502 and the customer sees an error, not "Thank you". | "202" means accepted and handed to the relay, not "delivered to the inbox" (SMTP can't promise that). It also keeps the contract stable for a later queue or outbox. Not persisted in the PoC: the email is the record. |
 | D4 | Product images | Proxied: `GET /api/v1/products/:id/image`. In fixture mode the API serves a bundled placeholder, so offline really is offline. | TC2 says *all product data* goes through our backend. Proxying also lets the browser enforce TC2: CSP `img-src 'self'` and `connect-src 'self'` make any accidental call to Fake Store fail visibly. |
 | D5 | Prices and currency | Treated as **AUD**. Stored as integer cents (`Math.round(price * 100)`) and formatted with `Intl.NumberFormat('en-AU')`. | The data has no currency; the business is Australian. Integer minor units avoid floating-point bugs (`0.29 * 100 = 28.999…`). ✅ 109.95 → 10995. |
 | D6 | Product IDs | **Opaque strings** everywhere outside the Fake Store adapter. Routes validate `^[A-Za-z0-9_-]{1,64}$`; never use `z.coerce.number()`. | Future sources (Shopify GIDs, UUIDs) aren't numeric. |
@@ -201,7 +201,7 @@ interface Product {
 }
 interface Enquiry {
   id: string; receivedAt: Date; product: Product;
-  customer: { name: string; email: string; phone?: string; message?: string };
+  customer: { firstName: string; lastName: string; email: string; phone?: string; message?: string };
 }
 ```
 
@@ -252,7 +252,7 @@ type ProductDto  = { id: string; title: string; description: string; price: Mone
                      rating: RatingDto | null };
 type ListResponse<T>          = { items: T[] };
 type CategoryProductsResponse = { category: CategoryDto; topRated: ProductDto[]; others: ProductDto[] };
-type EnquiryRequest           = { productId: string; name: string; email: string; phone?: string; message?: string };
+type EnquiryRequest           = { productId: string; firstName: string; lastName: string; email: string; phone?: string; message?: string };
 type EnquiryAcceptedResponse  = { enquiryId: string };
 type ProblemDetails = { type: string; title: string; status: number; detail?: string; code: ErrorCode;
                         requestId?: string; errors?: { path: string; message: string }[] };
@@ -323,7 +323,8 @@ The API logs the **active product source** at startup.
 | Field | Required | Rules | Label |
 |---|---|---|---|
 | `productId` | yes | opaque ID, `^[A-Za-z0-9_-]{1,64}$` | none (taken from the page) |
-| `name` | yes | trimmed, 1–100 characters | Full name |
+| `firstName` | yes | trimmed, 1–100 characters | First name |
+| `lastName` | yes | trimmed, 1–100 characters | Last name |
 | `email` | yes | trimmed, valid email, at most 254 characters | Email |
 | `phone` | no | trimmed, at most 30 characters, `^[0-9+()\- ]*$`; an empty string is treated as absent | Phone (optional) |
 | `message` | no | trimmed, at most 2000 characters | Message (optional) |
@@ -340,14 +341,14 @@ The API logs the **active product source** at startup.
 ```
 To:        ${SALES_INBOX_EMAIL}
 From:      ${ENQUIRY_FROM_EMAIL}                    ← never from user input
-Reply-To:  "<customer name>" <customer email>       ← sales replies straight to the customer
+Reply-To:  "<first name> <last name>" <customer email>       ← sales replies straight to the customer
 Subject:   New enquiry: <product title> [ref <first 8 characters of enquiryId>]   (CR/LF stripped, ≤150 characters)
 Body (text/plain only, so nothing can be injected):
   New product enquiry
   Reference: <enquiryId>            Received: <ISO-8601 UTC>
   Product:   <title> (ID <id>)      Price: <A$x.xx>
   Link:      ${PUBLIC_WEB_URL}/products/<id>
-  Name: …   Email: …   Phone: … | not provided
+  Name: <first name> <last name>   Email: …   Phone: … | not provided
   Message:
   … | not provided
 ```
@@ -382,10 +383,10 @@ Sending mail to any address someone types in would turn the form into a spam rel
 - **ProductTile** (presentational): an `<article>` whose single `<Link>` wraps the image and title, so the link is named by the title. No nested controls. The image has `src={imageUrl}` (verbatim), `loading="lazy"`, explicit `width`/`height`, `alt={title}`, and **`onError` → `/placeholder.svg`**.
 
 ### 9.3 Enquiry interaction (EnquirySection = container; EnquiryForm and EnquiryThankYou = presentational)
-1. **"Enquire about this product"** button (`aria-expanded`, `aria-controls`). Clicking it reveals the form inline and moves focus to Full name.
+1. **"Enquire about this product"** button (`aria-expanded`, `aria-controls`). Clicking it reveals the form inline and moves focus to First name.
 2. EnquiryForm uses react-hook-form with `zodResolver` and the **shared** schema (without `productId`). Errors appear inline with `aria-invalid`/`aria-describedby`; focus moves to the first invalid field.
 3. While submitting, the button is disabled and reads "Sending…", so the form can't be submitted twice.
-4. **On 202**, EnquiryThankYou replaces the form with `role="status"` text, which takes focus: *"Thank you, {name}! We've received your enquiry about {title}. Our sales team will contact you at {email}."*
+4. **On 202**, EnquiryThankYou replaces the form with `role="status"` text, which takes focus: *"Thank you, {firstName} {lastName}! We've received your enquiry about {title}. Our sales team will contact you at {email}."*
 5. **On error:**
    - 400: server field errors are mapped onto the fields.
    - 422: "This product is no longer available".
@@ -425,7 +426,7 @@ Sending mail to any address someone types in would turn the form into a spam rel
 |---|---|---|---|---|
 | Products, categories, images | Fake Store (or the recorded fixture) | API memory cache (5-minute TTL; up to 50 images) | No: the upstream owns it | Public |
 | Top-rated picks | `merchandising.json` in git | read at boot | In git | Internal |
-| **Enquiries** (name, email, phone, message) | the customer | request memory only, then the email | **Only as the email in the sales inbox** (locally Mailpit: test data, discarded with the container) | **Confidential (PII)** |
+| **Enquiries** (first name, last name, email, phone, message) | the customer | request memory only, then the email | **Only as the email in the sales inbox** (locally Mailpit: test data, discarded with the container) | **Confidential (PII)** |
 | Rate-limit counters | n/a | API memory | No: reset on restart | Internal |
 | Application logs | n/a | stdout (CloudWatch in AWS) | Platform retention; **no PII** | Internal |
 | Secrets | none in the PoC | production: AWS Secrets Manager, or none with an IAM role | Never in git | Secret |
@@ -832,6 +833,17 @@ The 45-minute follow-up includes a live change. Rehearse three likely asks. **Ea
 1. **Add a "quantity" field to the enquiry:** `contracts/enquiry.ts`, `EnquiryForm.tsx`, `enquiry-email.ts`, plus a test.
 2. **Change the top-rated picks:** edit `merchandising.json`, then `docker compose restart api` (the config is bind-mounted).
 3. **Make search title-only:** `domain/search.ts`, plus a test.
+
+### 16.4 Enquiry name split
+
+This change updates the P3 enquiry contract and P4 form. Implement in contract → API → web order.
+
+| Acceptance criterion | Verification |
+| --- | --- |
+| `firstName` and `lastName` are required and trimmed independently. Each accepts 1–100 characters after trimming. The strict POST schema returns 400 for a legacy `name` field or invalid name fields. | Contract tests for trimming, boundaries and legacy payloads. HTTP tests for field error paths and zero sends on rejection. |
+| The sales email joins first and last name with a space in the body and in Reply-To. Reply-To keeps its existing line-break normalization and quote escaping. | Email composition unit tests and a successful HTTP submission with synthetic customer details. |
+| Opening the form focuses **First name**, followed by **Last name** in tab order. The fields use `given-name` and `family-name` autofill. Validation focuses the first invalid field and keeps values after API errors. The accepted state greets the customer using both names. | Enquiry UI tests for focus, request payload, field errors and the thank-you state. |
+| The web and API ship together with the updated request schema for `POST /api/v1/enquiries`. | Run `npm run verify` and `bash scripts/smoke.sh` to check the fixture stack and Mailpit handoff. |
 
 ---
 

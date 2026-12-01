@@ -46,7 +46,8 @@ export function composeEnquiryEmail(
   link.search = "";
   link.hash = "";
 
-  const name = singleLine(customer.name).replace(/["\\]/gu, "\\$&");
+  const fullName = `${customer.firstName} ${customer.lastName}`;
+  const name = singleLine(fullName).replace(/["\\]/gu, "\\$&");
   const replyTo = `"${name}" <${customer.email}>`;
 
   return {
@@ -64,7 +65,7 @@ export function composeEnquiryEmail(
       `Price: ${priceFor(product.price)}`,
       `Link: ${link.href}`,
       "",
-      `Name: ${customer.name}`,
+      `Name: ${fullName}`,
       `Email: ${customer.email}`,
       `Phone: ${customer.phone || "not provided"}`,
       "",

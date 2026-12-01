@@ -11,7 +11,7 @@ This specification applies [PLAN §8](PLAN.md#8-enquiry-and-email), [the API con
 
 ## First task · Shared enquiry contracts
 
-- Require `productId`, `name` and `email`. Use the same opaque ID grammar as the catalogue. Trim the name and email, enforce the 100- and 254-character limits, and require a valid email address.
+- Require `productId`, `firstName`, `lastName` and `email`. Use the same opaque ID grammar as the catalogue. Trim both names and email. Each name must be 1–100 characters and the email must be valid and at most 254 characters.
 - Treat `phone` and `message` as optional. Trim both. Phone permits numbers, plus signs, parentheses, hyphens and spaces, up to 30 characters. Omit a blank phone. The optional message allows up to 2,000 characters after trimming.
 - Reject extra fields including client-supplied price and title. Require a UUID in the response's `enquiryId` field and reject other response fields.
 - Check accepted values at the length boundaries, rejected values above them, omitted required fields, malformed identifiers and email addresses, phone punctuation, and a blank phone.

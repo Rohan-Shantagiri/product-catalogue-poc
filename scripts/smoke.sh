@@ -60,7 +60,7 @@ get "$web/api/v1/collections/top-rated" | check_json top-rated
 
 response=$(curl --silent --show-error --max-time 10 --write-out $'\n%{http_code}' \
   --header 'Content-Type: application/json' \
-  --data '{"productId":"3","name":"Compose Smoke","email":"customer@example.com","message":"Fixture smoke check."}' \
+  --data '{"productId":"3","firstName":"Compose","lastName":"Smoke","email":"customer@example.com","message":"Fixture smoke check."}' \
   "$web/api/v1/enquiries")
 status=${response##*$'\n'}
 if [[ $status != 202 ]]; then

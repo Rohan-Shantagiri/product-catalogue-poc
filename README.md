@@ -22,13 +22,13 @@ PRODUCT_SOURCE=fixture docker compose up --build
 
 ### Try the catalogue
 
-| Feature         | What to try                                                                                                                                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home            | Open **Featured**. The **Top rated** grid shows five products in the order set in the merchandising file.                                                                                                                |
-| Categories      | Open **Electronics**. Two products appear in **Top rated**. The other four appear in **More in Electronics**.                                                                                                            |
-| Search          | Search for `jackets`. Four results appear on `/search?q=jackets`. Try `xyz123` for the empty state.                                                                                                                      |
-| Product details | Open **Mens Cotton Jacket**. Its image, price, rating, category, and description appear.                                                                                                                                 |
-| Enquiry         | Select **Enquire about this product**. Enter a name and a test address such as `customer@example.com`. Submit and check the thank-you message and the email in Mailpit. The email's Reply-To is the address you entered. |
+| Feature         | What to try                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home            | Open **Featured**. The **Top rated** grid shows five products in the order set in the merchandising file.                                                                                                                                   |
+| Categories      | Open **Electronics**. Two products appear in **Top rated**. The other four appear in **More in Electronics**.                                                                                                                               |
+| Search          | Search for `jackets`. Four results appear on `/search?q=jackets`. Try `xyz123` for the empty state.                                                                                                                                         |
+| Product details | Open **Mens Cotton Jacket**. Its image, price, rating, category, and description appear.                                                                                                                                                    |
+| Enquiry         | Select **Enquire about this product**. Enter a first name, a last name and a test address such as `customer@example.com`. Submit and check the thank-you message and the email in Mailpit. The email's Reply-To is the address you entered. |
 
 ## Stack and architecture
 
